@@ -1,4 +1,372 @@
-<form method="POST" class="space-y-4">
-    <textarea name="announcement" rows="5" class="w-full p-3 rounded">{{ announcement }}</textarea>
-    <button class="bg-green-500 px-4 py-2 rounded">Push Announcement</button>
-</form>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
+    <title>Qskill | Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #070a13; color: #ffffff; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-[#070a13] text-white p-4 md:p-8">
+    <div class="max-w-5xl mx-auto space-y-8">
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl overflow-hidden shadow-lg border border-white/10">
+                    <img src="{{ url_for('static', filename='images/q.png') }}" alt="Q Logo" class="w-full h-full object-cover">
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight">Qskill <span class="text-sky-400">Admin Panel</span></h1>
+                    <p class="text-xs text-slate-400">Manage student announcements and Learning Resources task lists</p>
+                </div>
+            </div>
+            <form method="POST" action="{{ url_for('admin_logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="px-4 py-2 text-sm font-semibold text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl hover:bg-red-500/20 transition-all">
+                    Log Out
+                </button>
+            </form>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="space-y-2">
+                    {% for category, message in messages %}
+                        {% if category == 'error' %}
+                            <div class="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm">{{ message }}</div>
+                        {% elif category == 'warning' %}
+                            <div class="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm">{{ message }}</div>
+                        {% else %}
+                            <div class="px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm">{{ message }}</div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Existing Announcement Section -->
+        <section class="glass-panel p-6">
+            <h2 class="text-lg font-semibold mb-1">Announcement</h2>
+            <p class="text-xs text-slate-400 mb-4">Push a new notice to the student dashboard.</p>
+            <form method="POST" action="{{ url_for('admin_panel') }}" class="space-y-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <textarea
+                    name="announcement"
+                    rows="4"
+                    placeholder="Write an announcement for students..."
+                    class="w-full p-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                >{{ announcement }}</textarea>
+                <button type="submit" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold px-5 py-2.5 rounded-xl transition-all">
+                    Push Announcement
+                </button>
+            </form>
+        </section>
+
+        <!-- Task Submissions Control -->
+        <section class="glass-panel p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-semibold mb-1">Task Submissions</h2>
+                    <p class="text-xs text-slate-400">
+                        Open or close student submissions and configure the Google Form links used by Submit Github and Submit Zip.
+                    </p>
+                </div>
+                {% if submission_settings.is_open %}
+                    <span class="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        Open
+                    </span>
+                {% else %}
+                    <span class="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        Closed
+                    </span>
+                {% endif %}
+            </div>
+
+            {% if submission_settings.using_fallback %}
+                <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
+                    {% if submission_settings.fallback_reason == 'missing_table' %}
+                        <strong>Read-only fallback active (PGRST205):</strong> <code class="text-amber-300">public.submission_settings</code> is missing from Supabase's schema cache, so submissions remain safely <strong>closed</strong>. Run <code class="text-amber-300">migrations/002_create_submission_settings.sql</code> in Supabase SQL Editor (it also reloads the schema cache) and set <code class="text-amber-300">SUPABASE_SERVICE_ROLE_KEY</code> in your server <code class="text-amber-300">.env</code>.
+                    {% elif submission_settings.fallback_reason == 'permission_denied' %}
+                        <strong>Read-only fallback active (RLS / permissions):</strong> Access to <code class="text-amber-300">public.submission_settings</code> was denied for the current key, so submissions remain safely <strong>closed</strong>. Add your server-only <code class="text-amber-300">SUPABASE_SERVICE_ROLE_KEY</code> to <code class="text-amber-300">.env</code> and restart the app.
+                    {% else %}
+                        <strong>Read-only fallback active:</strong> Unable to load <code class="text-amber-300">public.submission_settings</code>, so submissions remain safely <strong>closed</strong>. Check Supabase connectivity and server logs.
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('update_submission_settings') }}" class="space-y-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-3">
+                        <label for="submission-status" class="block text-xs text-slate-400 mb-1">Submission Status</label>
+                        <select
+                            id="submission-status"
+                            name="submission_status"
+                            class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                        >
+                            <option value="closed" {% if not submission_settings.is_open %}selected{% endif %}>Closed</option>
+                            <option value="open" {% if submission_settings.is_open %}selected{% endif %}>Open</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-9">
+                        <label for="github-form-url" class="block text-xs text-slate-400 mb-1">GitHub Submission Google Form URL</label>
+                        <input
+                            id="github-form-url"
+                            name="github_form_url"
+                            type="url"
+                            maxlength="2048"
+                            value="{{ submission_settings.github_form_url }}"
+                            placeholder="https://docs.google.com/forms/... or https://forms.gle/..."
+                            class="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                        >
+                        {% if submission_settings.github_form_url and not submission_settings.github_url_valid %}
+                            <p class="mt-1 text-xs text-red-300">Saved URL is invalid and will be treated as closed until replaced.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div>
+                    <label for="zip-form-url" class="block text-xs text-slate-400 mb-1">Zip Submission Google Form URL <span class="text-slate-500">(optional)</span></label>
+                    <input
+                        id="zip-form-url"
+                        name="zip_form_url"
+                        type="url"
+                        maxlength="2048"
+                        value="{{ submission_settings.zip_form_url }}"
+                        placeholder="https://docs.google.com/forms/... or https://forms.gle/..."
+                        class="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                    >
+                    <p class="mt-1 text-xs text-slate-500">
+                        Paste the same Google Form URL here if both buttons should use it. Leave blank to keep Submit Zip showing the closed message.
+                    </p>
+                    {% if submission_settings.zip_form_url and not submission_settings.zip_url_valid %}
+                        <p class="mt-1 text-xs text-red-300">Saved URL is invalid and will be treated as closed until replaced.</p>
+                    {% endif %}
+                </div>
+
+                <div class="flex justify-end">
+                    <button
+                        type="submit"
+                        {% if submission_settings.using_fallback %}disabled{% endif %}
+                        class="bg-sky-500 hover:bg-sky-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-all"
+                    >
+                        Save Submission Settings
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Learning Resources: Task Lists Management -->
+        <section class="glass-panel p-6 space-y-6">
+            <div>
+                <h2 class="text-lg font-semibold mb-1">Learning Resources — Curriculum Task Lists</h2>
+                <p class="text-xs text-slate-400">
+                    Add, edit, or remove domain-specific task-list URLs shown in the student dashboard's Resources tab. Only valid <code class="text-sky-400">https://</code> URLs (such as Google Drive sharing links) are accepted.
+                </p>
+            </div>
+
+            {% if task_lists_fallback %}
+                <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm">
+                    <strong>Read-only fallback active:</strong> The <code class="text-amber-300">task_lists</code> table is not available yet, so the student dashboard is showing the preserved default links. Run <code class="text-amber-300">migrations/001_create_task_lists.sql</code> in Supabase SQL Editor to enable saving changes.
+                </div>
+            {% endif %}
+
+            <!-- Add Task List Form -->
+            <form method="POST" action="{{ url_for('add_task_list') }}" class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <h3 class="text-sm font-semibold text-sky-400 uppercase tracking-wider">Add Task List</h3>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                    <div class="md:col-span-4">
+                        <label for="add-domain" class="block text-xs text-slate-400 mb-1">Domain</label>
+                        <input
+                            id="add-domain"
+                            name="domain"
+                            type="text"
+                            list="suggestedDomains"
+                            required
+                            maxlength="100"
+                            placeholder="e.g. Python Development"
+                            class="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                        >
+                        <datalist id="suggestedDomains">
+                            {% for d in suggested_domains %}
+                                <option value="{{ d }}"></option>
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <div class="md:col-span-6">
+                        <label for="add-url" class="block text-xs text-slate-400 mb-1">Task List URL (HTTPS)</label>
+                        <input
+                            id="add-url"
+                            name="url"
+                            type="url"
+                            required
+                            maxlength="2048"
+                            pattern="https://.*"
+                            placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                            class="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                        >
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="add-order" class="block text-xs text-slate-400 mb-1">Order</label>
+                        <input
+                            id="add-order"
+                            name="sort_order"
+                            type="number"
+                            min="-10000"
+                            max="10000"
+                            value="{{ (task_lists|length + 1) * 10 }}"
+                            class="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                        >
+                    </div>
+                </div>
+                <div class="flex justify-end">
+                    <button
+                        type="submit"
+                        {% if task_lists_fallback %}disabled{% endif %}
+                        class="bg-sky-500 hover:bg-sky-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-all"
+                    >
+                        Add Task List
+                    </button>
+                </div>
+            </form>
+
+            <!-- Configured Task Lists -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-slate-300">Configured Task Lists ({{ task_lists|length }})</h3>
+                </div>
+
+                {% if task_lists %}
+                    {% for task in task_lists %}
+                        <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-semibold text-white">{{ task.domain }}</span>
+                                        <span class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-slate-300">Order: {{ task.sort_order }}</span>
+                                        {% if not task.url_valid %}
+                                            <span class="text-[11px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-300">Invalid URL (hidden from students)</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if task.url_valid %}
+                                        <a href="{{ task.url }}" target="_blank" rel="noopener noreferrer" class="text-xs text-sky-400 hover:text-sky-300 break-all">
+                                            {{ task.url }}
+                                        </a>
+                                    {% else %}
+                                        <p class="text-xs text-slate-400 break-all">{{ task.url }}</p>
+                                    {% endif %}
+                                </div>
+
+                                {% if task.id is not none and not task_lists_fallback %}
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <button
+                                            type="button"
+                                            onclick="toggleEditForm('edit-{{ task.id }}')"
+                                            class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/25 hover:bg-sky-500/25 transition-all"
+                                        >
+                                            Edit
+                                        </button>
+                                        <form method="POST" action="{{ url_for('delete_task_list', task_id=task.id) }}" data-domain="{{ task.domain }}" onsubmit="return confirm('Remove task list for ' + this.dataset.domain + '?');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                            <button
+                                                type="submit"
+                                                class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-500/15 text-red-300 border border-red-500/25 hover:bg-red-500/25 transition-all"
+                                            >
+                                                Remove
+                                            </button>
+                                        </form>
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            {% if task.id is not none and not task_lists_fallback %}
+                                <form id="edit-{{ task.id }}" method="POST" action="{{ url_for('edit_task_list', task_id=task.id) }}" class="hidden pt-3 border-t border-white/10 space-y-3">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                                        <div class="md:col-span-4">
+                                            <label class="block text-xs text-slate-400 mb-1">Domain</label>
+                                            <input
+                                                name="domain"
+                                                type="text"
+                                                list="suggestedDomains"
+                                                required
+                                                maxlength="100"
+                                                value="{{ task.domain }}"
+                                                class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                                            >
+                                        </div>
+                                        <div class="md:col-span-6">
+                                            <label class="block text-xs text-slate-400 mb-1">Task List URL (HTTPS)</label>
+                                            <input
+                                                name="url"
+                                                type="url"
+                                                required
+                                                maxlength="2048"
+                                                pattern="https://.*"
+                                                value="{{ task.url }}"
+                                                class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                                            >
+                                        </div>
+                                        <div class="md:col-span-2">
+                                            <label class="block text-xs text-slate-400 mb-1">Order</label>
+                                            <input
+                                                name="sort_order"
+                                                type="number"
+                                                min="-10000"
+                                                max="10000"
+                                                value="{{ task.sort_order }}"
+                                                class="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50"
+                                            >
+                                        </div>
+                                    </div>
+                                    <div class="flex justify-end gap-2">
+                                        <button
+                                            type="button"
+                                            onclick="toggleEditForm('edit-{{ task.id }}')"
+                                            class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300 hover:bg-white/10 transition-all"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white transition-all"
+                                        >
+                                            Save Changes
+                                        </button>
+                                    </div>
+                                </form>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="p-6 rounded-2xl bg-white/[0.02] border border-dashed border-white/10 text-center text-sm text-slate-400">
+                        No task lists configured yet. Use the form above to add one.
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    <script>
+        function toggleEditForm(id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.toggle('hidden');
+            }
+        }
+    </script>
+</body>
+</html>

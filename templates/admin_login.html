@@ -1,3 +1,12 @@
+{% with messages = get_flashed_messages() %}
+    {% if messages %}
+        <div class="mb-4 space-y-1">
+            {% for msg in messages %}
+                <p class="text-sm text-red-500">{{ msg }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endwith %}
 <form method="POST" class="space-y-4">
     <input type="text" name="username" placeholder="Username" class="w-full p-2 rounded">
     <input type="password" name="password" placeholder="Password" class="w-full p-2 rounded">
